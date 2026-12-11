@@ -50,7 +50,10 @@ def extract_risks(text:str) -> list:
     if response.stop_reason == "max_tokens":
         raise RuntimeError("Response cut off: increase max_tokens")
 
-    raw = response.content[0].text
+    raw = ""
+    for block in response.content:
+        if block.type == "text":
+            raw = block.text
     risks = json.loads(raw)
     return validate_risks(risks)
 
