@@ -12,25 +12,6 @@ import re
 load_dotenv()                                   # reads your .env file
 HEADERS = {"User-Agent": os.getenv("SEC_USER_AGENT")}
 
-def fetch_json(url):
-    response = requests.get(url, headers=HEADERS)
-    response.raise_for_status()
-    return response.json()
-
-def save_text(ticker, filing, url) -> Path:
-    html_path = Path(f"data/raw/{ticker}/{filing['filing_date']}.html")
-    if not html_path.exists():
-        html_path.parent.mkdir(parents=True, exist_ok=True)
-        response = requests.get(url, headers=HEADERS)
-        response.raise_for_status()
-        if "Undeclared Automated Tool" in response.text:
-            raise RuntimeError("SEC blocked the request: check your User-Agent")
-        html_path.write_text(response.text, encoding="utf-8")
-        print(f'downloaded to {html_path}')
-    else:
-        print(f'already saved to {html_path}')
-    return html_path
-
 def get_cik(ticker: str) -> str:
     """Return the 10-digit zero-padded CIK for a ticker, e.g. 'AAPL' -> '0000320193'.
     Source: https://www.sec.gov/files/company_tickers.json
@@ -52,10 +33,10 @@ def get_10k_filings(cik: str, n: int = 2) -> list[dict]:
     url = f"https://data.sec.gov/submissions/CIK{cik}.json"
     filings = fetch_json(url)
     recent = filings['filings']['recent']
-    for form, accession_number, filing_date, primary_document in zip(
+    for form, accession_number, filing_date, primary_document in zip( 
         recent["form"],
         recent["accessionNumber"],
-        recent["filingDate"],
+        recent["filingDate"],                   
         recent["primaryDocument"]
     ):
         if form == "10-K":
@@ -69,33 +50,18 @@ def get_10k_filings(cik: str, n: int = 2) -> list[dict]:
     return ten_k_filings[:n]
 
 def download_filing(cik: str, filing: dict, ticker: str) -> Path:
-    """Download the primary document and save to data/raw/{ticker}/{filing_date}.html.
-    URL format: https://www.sec.gov/Archives/edgar/data/{cik_without_leading_zeros}/
+        """Download the primary document and save to data/raw/{ticker}/{filing_date}.html.
+        URL format: https://www.sec.gov/Archives/edgar/data/{cik_without_leading_zeros}/
                 {accession_number_without_dashes}/{primary_document}
-    Skip the download if the file already exists (saves hitting the SEC repeatedly)."""
+        Skip the download if the file already exists (saves hitting the SEC repeatedly)."""
 
-    cik_without_leading_zeros = str(int(cik))
+        cik_without_leading_zeros = str(int(cik))
 
-    accession_number_without_dashes = filing["accession_number"].replace("-", "")
+        accession_number_without_dashes = filing["accession_number"].replace("-", "")
 
-    url = f"https://www.sec.gov/Archives/edgar/data/{cik_without_leading_zeros}/{accession_number_without_dashes}/{filing['primary_document']}"
+        url = f"https://www.sec.gov/Archives/edgar/data/{cik_without_leading_zeros}/{accession_number_without_dashes}/{filing['primary_document']}"
 
-    return save_text(ticker, filing, url)
-
-def html_to_text(html: Path) -> str:
-    """Read a saved filing and return its plain text."""
-    html_path = html
-    html_text = html_path.read_text(encoding="utf-8")
-    soup = BeautifulSoup(html_text, "lxml")
-    text = soup.get_text(separator="\n")
-    text = text.replace("\xa0", " ")
-    return text
-
-
-FLAGS = re.IGNORECASE | re.MULTILINE
-START_PATTERN = re.compile(r"^\s*item\s*1a", FLAGS)
-END_PATTERN = re.compile(r"^\s*item\s*(1b|1c|2)\b", FLAGS)
-
+        return save_text(ticker, filing, url)
 
 def extract_risk_factors(html_path: Path) -> str:
     """Return the text of Item 1A (Risk Factors) from a saved 10-K.
@@ -114,6 +80,43 @@ def extract_risk_factors(html_path: Path) -> str:
     if best_end == 0:
         raise ValueError(f"Could not find Item 1A in {html_path}")
     return text[best_start:best_end].strip()
+
+def fetch_json(url):
+    response = requests.get(url, headers=HEADERS)
+    response.raise_for_status()
+    return response.json()
+
+def save_text(ticker, filing, url) -> Path:
+    html_path = Path(f"data/raw/{ticker}/{filing['filing_date']}.html")
+    if not html_path.exists():
+        html_path.parent.mkdir(parents=True, exist_ok=True)
+        response = requests.get(url, headers=HEADERS)
+        response.raise_for_status()
+        if "Undeclared Automated Tool" in response.text:
+            raise RuntimeError("SEC blocked the request: check your User-Agent")
+        html_path.write_text(response.text, encoding="utf-8")
+        print(f'downloaded to {html_path}')
+    else:
+        print(f'already saved to {html_path}')
+    return html_path
+
+
+def html_to_text(html: Path) -> str:
+    """Read a saved filing and return its plain text."""
+    html_path = html
+    html_text = html_path.read_text(encoding="utf-8")
+    soup = BeautifulSoup(html_text, "lxml")
+    text = soup.get_text(separator="\n")
+    text = text.replace("\xa0", " ")
+    return text
+
+
+FLAGS = re.IGNORECASE | re.MULTILINE
+START_PATTERN = re.compile(r"^\s*item\s*1a", FLAGS)
+END_PATTERN = re.compile(r"^\s*item\s*(1b|1c|2)\b", FLAGS)
+
+
+
 
 
 if __name__ == "__main__":

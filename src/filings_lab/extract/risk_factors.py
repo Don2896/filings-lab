@@ -40,7 +40,6 @@ def validate_risks(risks: list) -> list:
     # 3. Everything passed, so hand the list back
     return risks
 
-
 def extract_risks(text:str) -> list:
     response = client.messages.create(
         model="claude-opus-5-5",
@@ -55,13 +54,12 @@ def extract_risks(text:str) -> list:
     risks = json.loads(raw)
     return validate_risks(risks)
 
-
-
 def save_risks(risks: list, out_path: Path) -> Path:
     """Save a list of risks to a JSON file."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(risks, indent=2), encoding="utf-8")
     return out_path
+
 
 
 if __name__ == "__main__":
